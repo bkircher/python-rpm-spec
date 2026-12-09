@@ -36,6 +36,15 @@ Code formatting:
 black --line-length 130 .  # Format code (line length: 130)
 ```
 
+Audit GitHub Actions and Dependabot:
+
+Install `zizmor` (on macOS, use `brew install zizmor`). Run this command
+from the repository root:
+
+```bash
+zizmor --offline .
+```
+
 Build and release:
 
 ```bash
