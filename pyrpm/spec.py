@@ -166,6 +166,19 @@ def _tokenize_dependencies(value: str) -> list[str]:
     return tokens
 
 
+_dependency_tag_names = {
+    "build_requires",
+    "requires",
+    "conflicts",
+    "obsoletes",
+    "provides",
+    "recommends",
+    "suggests",
+    "supplements",
+    "enhances",
+}
+
+
 class _List(_Tag):
     """Parse a tag that expands to a list."""
 
@@ -189,20 +202,11 @@ class _List(_Tag):
                 subpackage_name = f"{spec_obj.name}-{value}"
             package = Package(subpackage_name)
             context["current_subpackage"] = package
+            context["in_package_header"] = True
             package.is_subpackage = True
             spec_obj.packages.append(package)
             return spec_obj, context
-        if self.name in [
-            "build_requires",
-            "requires",
-            "conflicts",
-            "obsoletes",
-            "provides",
-            "recommends",
-            "suggests",
-            "supplements",
-            "enhances",
-        ]:
+        if self.name in _dependency_tag_names:
             # Remove comments on same line
             value = value.split("#", 2)[0].rstrip()
 
@@ -339,12 +343,25 @@ _tag_names = [tag.name for tag in _tags]
 _macro_pattern = re.compile(r"%{(\S+?)\}|%(\w+?)\b")
 
 
+# Only section directives close a package header. Conditionals and macros do not.
+_body_section_pattern = re_tag_compile(r"""(?x)^%(?:
+    description | changelog | prep | generate_buildrequires | conf | build | install | check | clean | files
+    | pre | post | preun | postun | pretrans | posttrans | preuntrans | postuntrans | verifyscript
+    | trigger(?:prein | in | un | postun) | (?:trans)?filetrigger(?:in | un | postun)
+    | sourcelist | patchlist | sepolicy
+)(?=\s|$)""")
+
+
 def _parse(spec_obj: Spec, context: dict[str, Any], line: str) -> tuple[Spec, dict[str, Any]]:
+    if _body_section_pattern.match(line):
+        context["in_package_header"] = False
+
     for tag in _tags:
         match = tag.test(line)
         if match:
-            if "multiline" in context:
-                context.pop("multiline", None)
+            if tag.name in _dependency_tag_names and context.get("in_package_header") is False:
+                continue
+            context.pop("multiline", None)
             return tag.update(spec_obj, context, match, line)
     multiline_key = context.get("multiline")
     if isinstance(multiline_key, str):

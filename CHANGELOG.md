@@ -4,6 +4,7 @@
 
 - Add support for Python 3.15.
 - Parse the weak dependency tags `Recommends`, `Suggests`, `Supplements` and `Enhances`.
+- Read dependency tags only in package headers, not in descriptions or scripts.
 
 ## 0.18.0 (2026-08-25)
 
