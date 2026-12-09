@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add support for Python 3.15.
+
 ## 0.18.0 (2026-08-25)
 
 - Update Flit to version 4.

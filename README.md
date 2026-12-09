@@ -23,7 +23,8 @@ spec file.
 ## Features
 
 - No extra dependencies other than Python 3.
-- Available on all platforms, parse spec files on Windows.
+- Available on all platforms, parse spec files on Windows. (Not that I know
+  anyone doing such a thing.)
 - Read-only (for manipulating spec files see [Alternatives](#alternatives)
   below).
 
@@ -33,6 +34,7 @@ Python 3.11 and later versions are supported.
 
 | Python Version | Supported Until |
 | :------------- | --------------: |
+| 3.15           |         2031-10 |
 | 3.14           |         2030-10 |
 | 3.13           |         2029-10 |
 | 3.12           |         2028-10 |
