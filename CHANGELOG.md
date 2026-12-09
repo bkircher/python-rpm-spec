@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-09)
 
 - Add support for Python 3.15.
 - Parse the weak dependency tags `Recommends`, `Suggests`, `Supplements` and `Enhances`.
