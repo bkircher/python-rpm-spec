@@ -640,9 +640,9 @@ def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
         dict_value = spec.macros.get(macro)
         if dict_value is not None:
             return dict_value
-        sentinel = object()
-        attr_value = getattr(spec, macro, sentinel)
-        if attr_value is sentinel or attr_value is None:
+        missing_value = object()
+        attr_value = getattr(spec, macro, missing_value)
+        if attr_value is missing_value or attr_value is None:
             return default
         return str(cast(object, attr_value))
 
