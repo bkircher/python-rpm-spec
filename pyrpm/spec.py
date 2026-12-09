@@ -161,7 +161,7 @@ class _MacroDef(_Tag):
         self, spec_obj: Spec, context: dict[str, Any], match_obj: re.Match[str], line: str
     ) -> tuple[Spec, dict[str, Any]]:
         name, value = match_obj.groups()
-        raw_value = str(value)
+        raw_value = value.rstrip()
         stored_value = raw_value
         if _macro_references_itself(raw_value, name):
             try:
@@ -398,8 +398,8 @@ _tags = [
     _List("supplements", re_tag_compile(r"^Supplements\s*:\s*(.+)")),
     _List("enhances", re_tag_compile(r"^Enhances\s*:\s*(.+)")),
     _List("packages", re_tag_compile(r"^%package\s+(\S+)")),
-    _MacroDef("define", re_tag_compile(r"^%define\s+(\S+)\s+(\S+)")),
-    _MacroDef("global", re_tag_compile(r"^%global\s+(\S+)\s+(\S+)")),
+    _MacroDef("define", re_tag_compile(r"^%define\s+(\S+)\s+(\S.*)")),
+    _MacroDef("global", re_tag_compile(r"^%global\s+(\S+)\s+(\S.*)")),
     _DummyMacroDef("dummy", re_tag_compile(r"^%[a-z_]+\b.*$")),
 ]
 

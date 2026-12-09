@@ -493,6 +493,15 @@ Version:        2
         s = "%{name}/%{version}/%{var}"
         assert replace_macros(s, spec) == "foo/2/bar"
 
+    @pytest.mark.parametrize("directive", ["%global", "%define"])
+    def test_replace_macro_with_multiword_value(self, directive: str) -> None:
+        spec = Spec.from_string(f"{directive} title Example Tools \t")
+
+        result = replace_macros("%{title}", spec)
+
+        assert spec.macros["title"] == "Example Tools"
+        assert result == "Example Tools"
+
     def test_replace_macro_without_braces(self) -> None:
         spec = Spec.from_string("""
 %define var bar
