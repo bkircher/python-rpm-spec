@@ -139,6 +139,13 @@ Enhances: quux
         assert spec.supplements == [Requirement("qux")]
         assert spec.enhances == [Requirement("quux")]
 
+    def test_supplements_keeps_boolean_expression_as_one_dependency(self) -> None:
+        spec_text = "Supplements: (foo and bar)"
+
+        spec = Spec.from_string(spec_text)
+
+        assert spec.supplements == [Requirement("(foo and bar)")]
+
     def test_weak_dependencies_in_subpackage(self) -> None:
         spec = Spec.from_string("""
 Name: foo
