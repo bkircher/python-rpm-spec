@@ -11,7 +11,7 @@ import re
 import sys
 from warnings import warn
 from abc import ABCMeta, abstractmethod
-from typing import TYPE_CHECKING, Any, Callable, ClassVar, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, NamedTuple, TypeVar, cast
 
 if TYPE_CHECKING:
     from typing_extensions import override
@@ -81,6 +81,11 @@ class _Tag(metaclass=ABCMeta):
         return target_obj
 
 
+class _MultilineSection(NamedTuple):
+    target: Spec | Package
+    field: str
+
+
 class _NameValue(_Tag):
     """Parse a simple name → value tag."""
 
@@ -93,6 +98,8 @@ class _NameValue(_Tag):
     ) -> tuple[Spec, dict[str, Any]]:
         if self.name == "changelog":
             context["current_subpackage"] = None
+            context["multiline"] = _MultilineSection(spec_obj, "changelog")
+            return spec_obj, context
 
         target_obj: Spec | Package = _Tag.current_target(spec_obj, context)
         value = match_obj.group(1)
@@ -102,12 +109,45 @@ class _NameValue(_Tag):
             spec_obj.packages = []
             spec_obj.packages.append(Package(value))
 
-        if self.name in ["description", "changelog"]:
-            context["multiline"] = self.name
-        else:
-            setattr(target_obj, self.name, self.attr_type(value))
-
+        setattr(target_obj, self.name, self.attr_type(value))
         return spec_obj, context
+
+
+class _Description(_Tag):
+    """Select the target of a %description section."""
+
+    @override
+    def update_impl(
+        self, spec_obj: Spec, context: dict[str, Any], match_obj: re.Match[str], line: str
+    ) -> tuple[Spec, dict[str, Any]]:
+        target = self._target(spec_obj, match_obj.group(1))
+        if target is not None:
+            context["multiline"] = _MultilineSection(target, "description")
+        return spec_obj, context
+
+    @staticmethod
+    def _target(spec_obj: Spec, arguments: str) -> Spec | Package | None:
+        name = None
+        full_name = False
+        options = iter(arguments.split())
+        for option in options:
+            if option == "-n":
+                full_name = True
+            elif option == "-l":
+                # Each package has one description field for the default language.
+                if next(options, None) != "C":
+                    return None
+            elif option.startswith("-") or name is not None:
+                return None
+            else:
+                name = option
+
+        if name is None:
+            return None if full_name else spec_obj
+        if full_name and name == spec_obj.name:
+            return spec_obj
+        package_name = name if full_name else f"{spec_obj.name}-{name}"
+        return next((package for package in reversed(spec_obj.packages) if package.name == package_name), None)
 
 
 class _MacroDef(_Tag):
@@ -337,7 +377,7 @@ _tags = [
     _NameValue("epoch", re_tag_compile(r"^Epoch\s*:\s*(\S+)")),
     _NameValue("release", re_tag_compile(r"^Release\s*:\s*(\S+)")),
     _NameValue("summary", re_tag_compile(r"^Summary\s*:\s*(.+)")),
-    _NameValue("description", re_tag_compile(r"^%description\s*(\S*)")),
+    _Description("description", re_tag_compile(r"^%description(?=\s|$)\s*(.*)"), str),
     _NameValue("changelog", re_tag_compile(r"^%changelog\s*(\S*)")),
     _NameValue("license", re_tag_compile(r"^License\s*:\s*(.+)")),
     _NameValue("group", re_tag_compile(r"^Group\s*:\s*(.+)")),
@@ -388,11 +428,11 @@ def _parse(spec_obj: Spec, context: dict[str, Any], line: str) -> tuple[Spec, di
                 continue
             context.pop("multiline", None)
             return tag.update(spec_obj, context, match, line)
-    multiline_key = context.get("multiline")
-    if isinstance(multiline_key, str):
-        target_obj: Spec | Package = _Tag.current_target(spec_obj, context)
-        previous_txt = getattr(target_obj, multiline_key, "") or ""
-        setattr(target_obj, multiline_key, str(previous_txt) + line + os.linesep)
+    multiline = context.get("multiline")
+    if isinstance(multiline, _MultilineSection):
+        target, field = multiline
+        previous_text = getattr(target, field, "") or ""
+        setattr(target, field, str(previous_text) + line + os.linesep)
 
     return spec_obj, context
 

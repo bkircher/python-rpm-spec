@@ -7,6 +7,7 @@
 - Read dependency tags only in package headers, not in descriptions or scripts.
 - Keep conditional Boolean dependencies in one entry and expand macros with
   spaces in their bodies.
+- Fix: fix assigning descriptions to the wrong package.
 
 ## 0.18.0 (2026-08-25)
 

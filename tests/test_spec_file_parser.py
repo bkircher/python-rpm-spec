@@ -352,6 +352,35 @@ Version: %{version}
         core_package = spec.packages_dict["git-core"]
         assert not core_package.build_requires
 
+    @pytest.mark.parametrize(("package_args", "package_name"), [("docs", "foo-docs"), ("-n docs", "docs")])
+    def test_descriptions_follow_the_package_argument(self, package_args: str, package_name: str) -> None:
+        spec_text = f"""\
+Name: foo
+
+%package {package_args}
+Summary: Documentation
+
+%package checker
+Summary: Checker
+
+%description
+Main package.
+%description -l fr
+Paquet principal.
+%description {package_args}
+Documentation.
+%description checker
+Checker.
+%description missing
+No matching package.
+"""
+
+        spec = Spec.from_string(spec_text)
+
+        assert spec.description == f"Main package.{os.linesep}"
+        assert spec.packages_dict[package_name].description == f"Documentation.{os.linesep}"
+        assert spec.packages_dict["foo-checker"].description == f"Checker.{os.linesep}"
+
     def test_multiline_context_from_file(self) -> None:
         spec = Spec.from_file(os.path.join(TEST_DATA, "foo.spec"))
         assert spec.description == os.linesep.join(["line 1", "", "line 2", "line 3", "", ""])
