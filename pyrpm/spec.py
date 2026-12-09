@@ -142,12 +142,36 @@ def _macro_references_itself(raw_value: str, macro_name: str) -> bool:
     return bool(re.search(brace_pattern, raw_value) or re.search(bare_pattern, raw_value))
 
 
-def _tokenize_dependencies(value: str) -> list[str]:
-    """Split a dependency list and keep Boolean expressions intact."""
-    tokens: list[str] = []
-    start = depth = 0
+def _braced_macro_ends(value: str) -> dict[int, int]:
+    """Map each braced macro's start to the index after its closing brace."""
+    ends: dict[int, int] = {}
+    if "%{" not in value:
+        return ends
 
+    openings: list[int] = []
     for index, char in enumerate(value):
+        if char == "{":
+            openings.append(index)
+        elif char == "}" and openings:
+            opening = openings.pop()
+            if opening > 0 and value[opening - 1] == "%":
+                ends[opening - 1] = index + 1
+        elif char in "\r\n":
+            openings.clear()
+    return ends
+
+
+def _tokenize_dependencies(value: str) -> list[str]:
+    """Split a dependency list and keep Boolean expressions and braced macros intact."""
+    tokens: list[str] = []
+    macro_ends = _braced_macro_ends(value)
+    start = index = depth = 0
+
+    while index < len(value):
+        char = value[index]
+        if char == "%" and (macro_end := macro_ends.get(index)) is not None:
+            index = macro_end
+            continue
         if char == "(" and (index == start or depth > 0):
             depth += 1
         elif char == ")" and depth > 0:
@@ -156,6 +180,7 @@ def _tokenize_dependencies(value: str) -> list[str]:
             if index > start:
                 tokens.append(value[start:index])
             start = index + 1
+        index += 1
 
     tail = value[start:]
     if depth > 0:
@@ -340,7 +365,7 @@ _tags = [
 
 _tag_names = [tag.name for tag in _tags]
 
-_macro_pattern = re.compile(r"%{(\S+?)\}|%(\w+?)\b")
+_macro_pattern = re.compile(r"%(?:\{|\w+\b)")
 
 
 # Only section directives close a package header. Conditionals and macros do not.
@@ -396,8 +421,8 @@ class Requirement:
         will need to install %{name}-devel.
 
     This spec file's requirements have a name and either a required or minimum
-    version. For a Boolean dependency, ``line`` and ``name`` contain the full
-    expression, and ``operator`` and ``version`` are ``None``.
+    version. For a Boolean dependency or a standalone braced macro, ``line``
+    and ``name`` contain the full text, and ``operator`` and ``version`` are ``None``.
     """
 
     expr: ClassVar[re.Pattern[str]] = re.compile(r"(.*?)\s+([<>]=?|=)\s+(\S+)")
@@ -409,7 +434,8 @@ class Requirement:
         self.operator: str | None
         self.version: str | None
         is_boolean = name.startswith("(") and name.endswith(")")
-        match = None if is_boolean else Requirement.expr.match(name)
+        is_braced_macro = name.startswith("%{") and _braced_macro_ends(name).get(0) == len(name)
+        match = None if is_boolean or is_braced_macro else Requirement.expr.match(name)
         if match:
             self.name = match.group(1)
             self.operator = match.group(2)
@@ -710,12 +736,8 @@ def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
             return default
         return str(cast(object, attr_value))
 
-    def get_replacement_string(match: re.Match[str]) -> str:
+    def get_replacement_string(macro_name: str, original: str) -> str:
         # pylint: disable=too-many-return-statements
-        groups: tuple[str | None, ...] = match.groups()
-        macro_name = next((group for group in groups if group is not None), None)
-        if macro_name is None:
-            return match.group(0)
         if is_conditional_macro(macro_name) and spec:
             parts = macro_name[1:].split(sep=":", maxsplit=1)
             assert parts, "Expected a ':' in macro name'"
@@ -750,16 +772,37 @@ def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
             if attr_value is not None:
                 return str(attr_value)
 
-        return match.group(0)
+        return original
 
-    attempt = 0
-    ret = ""
-    while attempt < max_attempts:
-        attempt += 1
-        ret = re.sub(_macro_pattern, get_replacement_string, string)
-        if ret != string:
-            string = ret
-            continue
-        return ret
+    def replace_once(value: str) -> str:
+        parts: list[str] = []
+        macro_ends = _braced_macro_ends(value)
+        previous_end = 0
+        for match in _macro_pattern.finditer(value):
+            start, end = match.span()
+            if start < previous_end:
+                continue
+
+            if match[0] == "%{":
+                macro_end = macro_ends.get(start)
+                if macro_end is None:
+                    continue
+                macro_name = value[end : macro_end - 1]
+                end = macro_end
+            else:
+                macro_name = value[start + 1 : end]
+
+            parts.append(value[previous_end:start])
+            parts.append(get_replacement_string(macro_name, value[start:end]))
+            previous_end = end
+
+        parts.append(value[previous_end:])
+        return "".join(parts)
+
+    for _ in range(max_attempts):
+        result = replace_once(string)
+        if result == string:
+            return result
+        string = result
 
     raise RuntimeError("max_attempts reached. Aborting")

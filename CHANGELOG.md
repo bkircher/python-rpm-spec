@@ -5,6 +5,8 @@
 - Add support for Python 3.15.
 - Parse the weak dependency tags `Recommends`, `Suggests`, `Supplements` and `Enhances`.
 - Read dependency tags only in package headers, not in descriptions or scripts.
+- Keep conditional Boolean dependencies in one entry and expand macros with
+  spaces in their bodies.
 
 ## 0.18.0 (2026-08-25)
 

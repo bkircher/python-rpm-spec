@@ -159,6 +159,16 @@ Enhances: quux
         assert expression.version is None
         assert (capability.name, capability.operator, capability.version) == ("pkgconfig(qux)", ">=", "3")
 
+    @pytest.mark.parametrize("macro", ["%{?feature:(foo and bar)}", "%{?feature:(%{pkg} >= 2 and bar), baz}"])
+    def test_supplements_keeps_braced_macros_as_one_dependency(self, macro: str) -> None:
+        spec_text = f"Supplements: base {macro}, extra"
+
+        spec = Spec.from_string(spec_text)
+
+        assert spec.supplements == [Requirement("base"), Requirement(macro), Requirement("extra")]
+        conditional = spec.supplements[1]
+        assert (conditional.name, conditional.operator, conditional.version) == (macro, None, None)
+
     def test_weak_dependencies_in_subpackage(self) -> None:
         spec = Spec.from_string("""
 Name: foo
@@ -485,6 +495,22 @@ Version:        2.15.1
             )
             == "https://www.kernel.org/pub/software/scm/git/testing/git-2.15.1.rc0.tar.xz"
         )
+
+    @pytest.mark.parametrize(
+        ("spec_text", "macro", "expected"),
+        [
+            ("%global feature 1", "%{?feature:(foo and bar)}", "(foo and bar)"),
+            ("", "%{?feature:(foo and bar)}", ""),
+            ("%global feature 1\n%global pkg foo", "%{?feature:(%{pkg} and bar)}", "(foo and bar)"),
+            ("", "%{?feature:(%{pkg} and bar)}", ""),
+        ],
+    )
+    def test_replace_conditional_boolean_macro(self, spec_text: str, macro: str, expected: str) -> None:
+        spec = Spec.from_string(spec_text)
+
+        result = replace_macros(macro, spec)
+
+        assert result == expected
 
     def test_replace_macro_with_leading_exclamation_point(self) -> None:
         spec = Spec.from_string("""
