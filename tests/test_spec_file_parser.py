@@ -146,6 +146,19 @@ Enhances: quux
 
         assert spec.supplements == [Requirement("(foo and bar)")]
 
+    def test_supplements_keeps_a_nested_expression_in_a_dependency_list(self) -> None:
+        spec_text = "Supplements: ((bar or baz) and foo >= 2), pkgconfig(qux) >= 3"
+
+        spec = Spec.from_string(spec_text)
+
+        assert len(spec.supplements) == 2
+        expression, capability = spec.supplements
+        assert expression.line == "((bar or baz) and foo >= 2)"
+        assert expression.name == "((bar or baz) and foo >= 2)"
+        assert expression.operator is None
+        assert expression.version is None
+        assert (capability.name, capability.operator, capability.version) == ("pkgconfig(qux)", ">=", "3")
+
     def test_weak_dependencies_in_subpackage(self) -> None:
         spec = Spec.from_string("""
 Name: foo

@@ -142,6 +142,30 @@ def _macro_references_itself(raw_value: str, macro_name: str) -> bool:
     return bool(re.search(brace_pattern, raw_value) or re.search(bare_pattern, raw_value))
 
 
+def _tokenize_dependencies(value: str) -> list[str]:
+    """Split a dependency list and keep Boolean expressions intact."""
+    tokens: list[str] = []
+    start = depth = 0
+
+    for index, char in enumerate(value):
+        if char == "(" and (index == start or depth > 0):
+            depth += 1
+        elif char == ")" and depth > 0:
+            depth -= 1
+        elif not depth and char in "\t\n, ":
+            if index > start:
+                tokens.append(value[start:index])
+            start = index + 1
+
+    tail = value[start:]
+    if depth > 0:
+        # Keep the ordinary split if a Boolean expression is incomplete.
+        tokens.extend(token for token in re.split("[\t\n, ]", tail) if token)
+    elif tail:
+        tokens.append(tail)
+    return tokens
+
+
 class _List(_Tag):
     """Parse a tag that expands to a list."""
 
@@ -187,13 +211,10 @@ class _List(_Tag):
             #   Requires: b >= 3.1
             #   Requires: a, b >= 3.1, c
 
-            # 1. Tokenize
-            tokens = [val for val in re.split("[\t\n, ]", value) if val]
+            # Join a comparison operator and version to the dependency name.
             values: list[str] = []
-
-            # 2. Join
             add = False
-            for val in tokens:
+            for val in _tokenize_dependencies(value):
                 if add:
                     add = False
                     val = values.pop() + " " + val
@@ -358,7 +379,8 @@ class Requirement:
         will need to install %{name}-devel.
 
     This spec file's requirements have a name and either a required or minimum
-    version.
+    version. For a Boolean dependency, ``line`` and ``name`` contain the full
+    expression, and ``operator`` and ``version`` are ``None``.
     """
 
     expr: ClassVar[re.Pattern[str]] = re.compile(r"(.*?)\s+([<>]=?|=)\s+(\S+)")
@@ -369,7 +391,8 @@ class Requirement:
         self.name: str
         self.operator: str | None
         self.version: str | None
-        match = Requirement.expr.match(name)
+        is_boolean = name.startswith("(") and name.endswith(")")
+        match = None if is_boolean else Requirement.expr.match(name)
         if match:
             self.name = match.group(1)
             self.operator = match.group(2)
