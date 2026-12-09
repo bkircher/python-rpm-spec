@@ -30,5 +30,4 @@ jobs:
           advanced-security: false
           annotations: true
           online-audits: false
-          token: ""
           strict-collection: true
