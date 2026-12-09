@@ -175,6 +175,39 @@ Extra stuff.
         assert package.recommends == [Requirement("plugin >= 1.2")]
         assert spec.recommends == []
 
+    def test_dependency_tags_are_only_read_in_package_headers(self) -> None:
+        spec_text = """\
+Name: foo
+Recommends: plugin
+
+%description
+Controls a device.
+Recommends: a controller
+Works without one.
+
+%package extra
+%if 1
+Requires: foo
+%endif
+
+%description extra
+Optional tools.
+Requires: an adapter
+
+%build
+cat <<'EOF'
+Requires: build instructions
+EOF
+"""
+
+        spec = Spec.from_string(spec_text)
+
+        assert spec.recommends == [Requirement("plugin")]
+        assert spec.description == os.linesep.join(
+            ["Controls a device.", "Recommends: a controller", "Works without one.", "", ""]
+        )
+        assert spec.packages_dict["foo-extra"].requires == [Requirement("foo")]
+
     def test_packages_dict_property(self) -> None:
         spec = Spec.from_file(os.path.join(TEST_DATA, "perl-Array-Compare.spec"))
         assert isinstance(spec.packages_dict, dict)
