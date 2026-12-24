@@ -550,6 +550,24 @@ Version:        2.15.1
 
         assert result == expected
 
+    @pytest.mark.parametrize(
+        ("macro", "expected"),
+        [
+            ("%{?name:yes}%{!?name:no}", "yes"),
+            ("%{?rcrev:yes}%{!?rcrev:no}", "no"),
+            ("%{?!name:no}%{?!rcrev:no}", "no"),
+            ("%{!?name}%{!?rcrev}", ""),
+            ("%{?epoch:%{epoch}:}%{version}", "2.15.1"),
+        ],
+    )
+    def test_replace_conditional_macro_checks_definition(self, macro: str, expected: str) -> None:
+        spec = Spec.from_string("""
+Name:           git
+Version:        2.15.1
+        """)
+
+        assert replace_macros(macro, spec) == expected
+
     def test_replace_macro_with_leading_exclamation_point(self) -> None:
         spec = Spec.from_string("""
 Name:           git

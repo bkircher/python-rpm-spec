@@ -760,11 +760,8 @@ def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
     def is_conditional_macro(macro: str) -> bool:
         return macro.startswith(("?", "!"))
 
-    def is_optional_macro(macro: str) -> bool:
-        return macro.startswith("?")
-
-    def is_negation_macro(macro: str) -> bool:
-        return macro.startswith("!")
+    def is_defined(macro: str) -> bool:
+        return macro in spec.macros or getattr(spec, macro, None) is not None
 
     def get_macro_value(macro: str, default: str = "") -> str:
         dict_value = spec.macros.get(macro)
@@ -779,30 +776,16 @@ def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
     def get_replacement_string(macro_name: str, original: str) -> str:
         # pylint: disable=too-many-return-statements
         if is_conditional_macro(macro_name) and spec:
-            parts = macro_name[1:].split(sep=":", maxsplit=1)
-            assert parts, "Expected a ':' in macro name'"
-            macro = parts[0]
-            if is_optional_macro(macro_name):
-                if hasattr(spec, macro) or macro in spec.macros:
-                    if len(parts) == 2:
-                        return parts[1]
+            condition = macro_name.lstrip("?!")
+            is_negated = "!" in macro_name[: len(macro_name) - len(condition)]
+            macro, has_text, text = condition.partition(":")
+            if has_text:
+                return text if is_defined(macro) != is_negated else ""
 
-                    if macro in spec.macros:
-                        return spec.macros[macro]
-
-                    if hasattr(spec, macro):
-                        attr_value = cast(object, getattr(spec, macro))
-                        return "" if attr_value is None else str(attr_value)
-
-                    raise AssertionError("Unreachable")
-
+            if macro_name.startswith(("!?", "?!")):
                 return ""
 
-            if is_negation_macro(macro_name):
-                if len(parts) == 2:
-                    return parts[1]
-
-                return get_macro_value(macro, "")
+            return get_macro_value(macro, "")
 
         if spec:
             macro_value = spec.macros.get(macro_name)
