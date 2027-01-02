@@ -44,3 +44,24 @@ class TestSubpackages:
         assert len(spec.sources_dict) == 4
         assert len(spec.patches) == 7
         assert len(spec.patches_dict) == 7
+
+    def test_subpackages_have_no_packages_attribute(self) -> None:
+        spec_text = """\
+Name: git
+
+%package core
+Summary: Core tools
+
+%package -n perl-Git
+Summary: Perl bindings
+
+%package -n perl-Git-SVN
+Summary: SVN bindings
+"""
+
+        spec = Spec.from_string(spec_text)
+
+        packages = spec.packages_dict
+        assert not hasattr(packages["git-core"], "packages")
+        assert not hasattr(packages["perl-Git"], "packages")
+        assert not hasattr(packages["perl-Git-SVN"], "packages")
