@@ -254,11 +254,6 @@ class _List(_Tag):
     def update_impl(
         self, spec_obj: Spec, context: dict[str, Any], match_obj: re.Match[str], line: str
     ) -> tuple[Spec, dict[str, Any]]:
-        target_obj: Spec | Package = _Tag.current_target(spec_obj, context)
-
-        if not hasattr(target_obj, self.name):
-            setattr(target_obj, self.name, [])
-
         value = match_obj.group(1)
         if self.name == "packages":
             if value == "-n":
@@ -271,6 +266,11 @@ class _List(_Tag):
             package.is_subpackage = True
             spec_obj.packages.append(package)
             return spec_obj, context
+
+        target_obj: Spec | Package = _Tag.current_target(spec_obj, context)
+        if not hasattr(target_obj, self.name):
+            setattr(target_obj, self.name, [])
+
         if self.name in _dependency_tag_names:
             # Remove comments on same line
             value = value.split("#", 2)[0].rstrip()
