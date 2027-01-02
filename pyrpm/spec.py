@@ -743,8 +743,10 @@ class Spec:
 def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
     """Replace all macros in given string with corresponding values.
 
-    Note: If macros are not defined in the spec file, this won't try to
-    expand them.
+    Undefined macros are left intact, except in conditionals. '%{?name}'
+    expands to the value or an empty string. '%{?name:text}' expands to
+    text if the name is defined. '%{!?name:text}', '%{?!name:text}' and
+    '%{!name:text}' expand to text if the name is undefined.
 
     For example, a string '%{name}-%{version}.tar.gz' will be transformed to 'foo-2.0.tar.gz'.
 
@@ -757,62 +759,32 @@ def replace_macros(string: str, spec: Spec, max_attempts: int = 1000) -> str:
     """
     assert isinstance(spec, Spec)
 
-    def is_conditional_macro(macro: str) -> bool:
-        return macro.startswith(("?", "!"))
+    def get_macro_value(name: str) -> str | None:
+        if name in spec.macros:
+            return spec.macros[name]
+        if name not in _tag_names:
+            return None
 
-    def is_optional_macro(macro: str) -> bool:
-        return macro.startswith("?")
-
-    def is_negation_macro(macro: str) -> bool:
-        return macro.startswith("!")
-
-    def get_macro_value(macro: str, default: str = "") -> str:
-        dict_value = spec.macros.get(macro)
-        if dict_value is not None:
-            return dict_value
-        missing_value = object()
-        attr_value = getattr(spec, macro, missing_value)
-        if attr_value is missing_value or attr_value is None:
-            return default
-        return str(cast(object, attr_value))
+        value = cast("str | list[object] | None", getattr(spec, name, None))
+        if value is None or (isinstance(value, list) and not value):
+            return None
+        return str(value)
 
     def get_replacement_string(macro_name: str, original: str) -> str:
-        # pylint: disable=too-many-return-statements
-        if is_conditional_macro(macro_name) and spec:
-            parts = macro_name[1:].split(sep=":", maxsplit=1)
-            assert parts, "Expected a ':' in macro name'"
-            macro = parts[0]
-            if is_optional_macro(macro_name):
-                if hasattr(spec, macro) or macro in spec.macros:
-                    if len(parts) == 2:
-                        return parts[1]
+        for prefix in ("!?", "?!", "!"):
+            if macro_name.startswith(prefix):
+                name, _, fallback = macro_name[len(prefix) :].partition(":")
+                return fallback if get_macro_value(name) is None else ""
 
-                    if macro in spec.macros:
-                        return spec.macros[macro]
-
-                    if hasattr(spec, macro):
-                        attr_value = cast(object, getattr(spec, macro))
-                        return "" if attr_value is None else str(attr_value)
-
-                    raise AssertionError("Unreachable")
-
+        if macro_name.startswith("?"):
+            name, separator, text = macro_name[1:].partition(":")
+            value = get_macro_value(name)
+            if value is None:
                 return ""
+            return text if separator else value
 
-            if is_negation_macro(macro_name):
-                if len(parts) == 2:
-                    return parts[1]
-
-                return get_macro_value(macro, "")
-
-        if spec:
-            macro_value = spec.macros.get(macro_name)
-            if macro_value is not None:
-                return macro_value
-            attr_value = cast(object, getattr(spec, macro_name, None))
-            if attr_value is not None:
-                return str(attr_value)
-
-        return original
+        value = get_macro_value(macro_name)
+        return original if value is None else value
 
     def replace_once(value: str) -> str:
         parts: list[str] = []
