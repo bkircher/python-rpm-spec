@@ -550,6 +550,42 @@ Version:        2.15.1
 
         assert result == expected
 
+    def test_negated_conditional_skips_fallback_when_name_is_defined(self) -> None:
+        """Negated conditional skips fallback when Name is defined."""
+
+        spec = Spec.from_string("Name: git")
+
+        result = replace_macros("%{!?name:unnamed}", spec)
+
+        assert result == ""
+
+    def test_optional_epoch_omits_prefix_and_colon_when_epoch_is_missing(self) -> None:
+        """Missing Epoch omits both the epoch and its separator."""
+
+        spec = Spec.from_string("Version: 1.0")
+
+        result = replace_macros("%{?epoch:%{epoch}:}%{version}", spec)
+
+        assert result == "1.0"
+
+    def test_alternative_negation_expands_only_for_undefined_macros(self) -> None:
+        """Alternative %{?!name:text} syntax expands only for undefined macros."""
+
+        spec = Spec.from_string("%global with_docs 1")
+
+        result = replace_macros("%{?!with_docs:--disable-docs}%{?!with_tests:--disable-tests}", spec)
+
+        assert result == "--disable-tests"
+
+    def test_spec_method_is_not_a_defined_macro(self) -> None:
+        """A Spec method does not count as a defined RPM macro."""
+
+        spec = Spec.from_string("Name: git")
+
+        result = replace_macros("%{!?from_string:fallback}", spec)
+
+        assert result == "fallback"
+
     def test_replace_macro_with_leading_exclamation_point(self) -> None:
         spec = Spec.from_string("""
 Name:           git
