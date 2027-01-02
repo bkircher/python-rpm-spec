@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fix conditional macro expansion. `%{?name:text}` now expands to `text` only
+  when the macro or tag is defined. Both `%{!?name:text}` and the new
+  `%{?!name:text}` form expand to `text` only when it is undefined.
+
 ## 0.19.0 (2026-12-09)
 
 - Add support for Python 3.15.
