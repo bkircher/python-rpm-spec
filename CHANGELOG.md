@@ -5,6 +5,8 @@
 - Fix conditional macro expansion. `%{?name:text}` now expands to `text` only
   when the macro or tag is defined. Both `%{!?name:text}` and the new
   `%{?!name:text}` form expand to `text` only when it is undefined.
+- Stop adding an empty `packages` list to subpackages
+  ([#19](https://github.com/bkircher/python-rpm-spec/issues/19)).
 
 ## 0.19.0 (2026-12-09)
 
